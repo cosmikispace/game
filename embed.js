@@ -13,7 +13,8 @@
   /** Відкриває гру; повертає функцію, що прибирає її та повертає сторінку, як була. */
   function open(src) {
     const frame = document.createElement('iframe');
-    frame.src = src + (new URLSearchParams(location.search).has('debug') ? '?debug' : '');
+    // Перевірка гри на сайті — «?test»: на «?debug» Wix показує ще й свою службову плашку, вона закриває кнопки.
+    frame.src = src + (new URLSearchParams(location.search).has('test') ? '?debug' : '');
     frame.title = 'Гра «Чистка»';
     // Без цих дозволів на чужій сторінці не працюють меню «Поділитися» і копіювання посилання.
     frame.allow = 'web-share; clipboard-write';
