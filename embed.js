@@ -21,10 +21,13 @@
     frame.style.cssText =
       'position:fixed;inset:0;width:100%;height:100%;border:0;z-index:2147483646;background:#f5e9e3';
 
-    // Мобільна версія Wix завширшки 320 px і розтягнута на екран: гра була б розмита.
-    const viewport = document.querySelector('meta[name="viewport"]');
-    const before = viewport?.content;
-    if (viewport) viewport.content = 'width=device-width, initial-scale=1';
+    // Мобільна версія Wix завширшки 320 px і розтягнута на екран: гра була б розмита. Тег саме свій:
+    // коли сторінка завантажилась, скрипт Wix повертає 320 у свій (шукає його за id).
+    const wixViewport = document.querySelector('meta[name="viewport"]');
+    const viewport = document.createElement('meta');
+    viewport.name = 'viewport';
+    viewport.content = 'width=device-width, initial-scale=1';
+    wixViewport?.remove();
 
     // Звук у беззвучному режимі iPhone: із фрейма Safari цього не приймає, лише від самої сторінки.
     const audio = navigator.audioSession;
@@ -35,12 +38,13 @@
     const style = document.createElement('style');
     style.textContent = 'html,body{overflow:hidden!important;background:#f5e9e3!important}';
 
-    document.head.append(style);
+    document.head.append(viewport, style);
     document.body.append(frame);
     return () => {
       frame.remove();
       style.remove();
-      if (viewport) viewport.content = before;
+      viewport.remove();
+      if (wixViewport) document.head.append(wixViewport);
       if (audio) audio.type = audioBefore;
     };
   }
