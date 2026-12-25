@@ -8,6 +8,7 @@
 (() => {
   const TAG = 'cosmiki-game';
   const GAME = 'https://cosmikispace.github.io/game/';
+  const DEVICE_WIDTH = 'width=device-width, initial-scale=1';
   if (customElements.get(TAG)) return;
 
   /** Відкриває гру; повертає функцію, що прибирає її та повертає сторінку, як була. */
@@ -20,25 +21,14 @@
     frame.allow = 'web-share; clipboard-write';
     // На один шар нижче за плашку cookies сайту (у неї 2147483647): її видно поверх гри й можна закрити.
     frame.style.cssText =
-      'position:fixed;inset:0;width:100%;height:100%;border:0;z-index:2147483646;background:#f5e9e3;transform-origin:0 0';
-
-    // Комп'ютерна версія Wix не вужча за 980 px, тож на iPad у портреті Safari зменшує всю сторінку, і гра
-    // дрібнішала разом із нею. Збільшуємо фрейм у стільки ж разів; де масштаб сторінки 1, нічого не міняється.
-    // Зайвий піксель — щоб через округлення з краю не просвічувала сторінка.
-    const fit = () => {
-      const scale = Math.min(1, window.visualViewport?.scale ?? 1);
-      frame.style.width = frame.style.height = scale < 1 ? `calc(${100 * scale}% + 1px)` : '100%';
-      frame.style.transform = scale < 1 ? `scale(${1 / scale})` : '';
-    };
-    fit();
-    window.visualViewport?.addEventListener('resize', fit);
+      'position:fixed;inset:0;width:100%;height:100%;border:0;z-index:2147483646;background:#f5e9e3';
 
     // Мобільна версія Wix завширшки 320 px і розтягнута на екран: гра була б розмита. Тег саме свій:
     // коли сторінка завантажилась, скрипт Wix повертає 320 у свій (шукає його за id).
     const wixViewport = document.querySelector('meta[name="viewport"]');
     const viewport = document.createElement('meta');
     viewport.name = 'viewport';
-    viewport.content = 'width=device-width, initial-scale=1';
+    viewport.content = DEVICE_WIDTH;
     wixViewport?.remove();
 
     // Звук у беззвучному режимі iPhone: із фрейма Safari цього не приймає, лише від самої сторінки.
@@ -52,7 +42,28 @@
 
     document.head.append(viewport, style);
     document.body.append(frame);
+
+    // Комп'ютерна версія Wix не вужча за 980 px, тож на iPad у портреті Safari ще до гри зменшує всю сторінку,
+    // а з нею і гру. device-width цього вже не скасовує, а ширина вікна числом — так. Вікно змінилося
+    // (повернули iPad) — знову device-width.
+    let fixed = 0;
+    const fit = () => {
+      const scale = window.visualViewport?.scale ?? 1;
+      const width = Math.round(innerWidth * scale);
+      if (scale < 1) {
+        fixed = width;
+        viewport.content = `width=${width}`;
+      } else if (fixed && width !== fixed) {
+        fixed = 0;
+        viewport.content = DEVICE_WIDTH;
+      }
+    };
+    fit();
+    window.addEventListener('resize', fit);
+    window.visualViewport?.addEventListener('resize', fit);
+
     return () => {
+      window.removeEventListener('resize', fit);
       window.visualViewport?.removeEventListener('resize', fit);
       frame.remove();
       style.remove();
