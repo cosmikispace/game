@@ -8,18 +8,25 @@
 (() => {
   const TAG = 'cosmiki-game';
   const GAME = 'https://cosmikispace.github.io/game/';
-  const DEVICE_WIDTH = 'width=device-width, initial-scale=1';
+  // Браузер усередині застосунку на iPhone та iPad (Threads, Instagram): у Safari й Chrome в цьому рядку є «Safari/».
+  const IN_APP = /AppleWebKit/.test(navigator.userAgent) && !/Safari\//.test(navigator.userAgent);
+  // cover — прокручена сторінка (нижче) займає вікно до самого низу, і гра має знати про смужку внизу екрана.
+  const DEVICE_WIDTH = `width=device-width, initial-scale=1${IN_APP ? ', viewport-fit=cover' : ''}`;
   if (customElements.get(TAG)) return;
 
   /** Відкриває гру; повертає функцію, що прибирає її та повертає сторінку, як була. */
   function open(src) {
     const frame = document.createElement('iframe');
     // Перевірка гри на сайті — «?test»: на «?debug» Wix показує ще й свою службову плашку, вона закриває кнопки.
-    frame.src = src + (new URLSearchParams(location.search).has('test') ? '?debug' : '');
+    const test = new URLSearchParams(location.search).has('test') ? '?debug' : '';
+    // Звідки прийшли — для лічильника гри (src/platform/stats.ts): у фреймі цього не видно.
+    // Лише назва сайту чи застосунку (l.threads.com), без решти адреси.
+    const from = document.referrer && new URL(document.referrer).hostname;
+    frame.src = src + test + (from && `#from=${from}`);
     frame.title = 'Гра «Чистка»';
     // Без цих дозволів на чужій сторінці не працюють меню «Поділитися» і копіювання посилання.
     frame.allow = 'web-share; clipboard-write';
-    // На один шар нижче за плашку cookies сайту (у неї 2147483647): її видно поверх гри й можна закрити.
+    // Поверх усього, що є на сторінці.
     frame.style.cssText =
       'position:fixed;inset:0;width:100%;height:100%;border:0;z-index:2147483646;background:#f5e9e3';
 
@@ -39,9 +46,13 @@
     // Сторінка під грою не гортається; фон — той самий, що у грі.
     const style = document.createElement('style');
     style.textContent = 'html,body{overflow:hidden!important;background:#f5e9e3!important}';
+    // Застосунок відкриває посилання у шторці й згортає її рухом униз, коли сторінка стоїть на самому верху.
+    // Тому під грою вона довша за екран і прокручена: видно лише гру, а шторка лишається на місці.
+    if (IN_APP) style.textContent += 'html{height:calc(100% + 200px)!important}';
 
     document.head.append(viewport, style);
     document.body.append(frame);
+    if (IN_APP) scrollTo(0, 100);
 
     // Комп'ютерна версія Wix не вужча за 980 px, тож на iPad у портреті Safari ще до гри зменшує всю сторінку,
     // а з нею і гру. device-width цього вже не скасовує, а ширина вікна числом — так. Вікно змінилося
